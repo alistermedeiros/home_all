@@ -2,12 +2,13 @@
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { useState } from 'react';
 import {
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Alert,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    useColorScheme,
+    View,
 } from 'react-native';
 
 import { useAuth } from './AuthContext';
@@ -16,6 +17,7 @@ import { auth } from './firebase';
 
 export default function Login({ navigation }) {
   const { login } = useAuth();
+  const isDark = useColorScheme() === 'dark';
 
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -94,7 +96,7 @@ export default function Login({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="Seu e-mail"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -107,7 +109,7 @@ export default function Login({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="Sua senha"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         secureTextEntry
         value={senha}
         onChangeText={setSenha}

@@ -7,13 +7,11 @@ import {
     View
 } from 'react-native';
 
-import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import { CORES } from './cores';
-import { db } from './firebase';
 
 export default function Perfil({ navigation }) {
-  const { usuario, sair } = useAuth();
+  const { usuario, sair, atualizarUsuario } = useAuth();
 
   const [nome, setNome] = useState(usuario?.nome || '');
   const [telefone, setTelefone] = useState(usuario?.telefone || '');
@@ -23,7 +21,7 @@ export default function Perfil({ navigation }) {
 
   async function salvar() {
     try {
-      await updateDoc(doc(db, 'usuarios', usuario.uid), {
+      await atualizarUsuario({
         nome, telefone, cidade, bairro, descricao,
       });
 

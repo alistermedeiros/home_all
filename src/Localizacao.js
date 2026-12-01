@@ -10,17 +10,11 @@ import {
 
 import * as Location from 'expo-location';
 
-import {
-    doc,
-    updateDoc,
-} from 'firebase/firestore';
-
 import { useAuth } from './AuthContext';
 import { CORES } from './cores';
-import { db } from './firebase';
 
 export default function Localizacao({ navigation, route }) {
-  const { usuario } = useAuth();
+  const { atualizarUsuario } = useAuth();
   const [carregando, setCarregando] = useState(false);
 
   async function obterGPS() {
@@ -38,12 +32,19 @@ export default function Localizacao({ navigation, route }) {
         return;
       }
 
-      const posicao = await Location.getCurrentPositionAsync({});
-
-      const endereco = await Location.reverseGeocodeAsync({
-        latitude: posicao.coords.latitude,
-        longitude: posicao.coords.longitude,
+      const posicao = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
       });
+
+      let endereco = [];
+      try {
+        endereco = await Location.reverseGeocodeAsync({
+          latitude: posicao.coords.latitude,
+          longitude: posicao.coords.longitude,
+        });
+      } catch (error) {
+        console.log('Erro ao identificar o endereço:', error);
+      }
 
       const local = endereco[0];
 
@@ -60,7 +61,7 @@ export default function Localizacao({ navigation, route }) {
           merge: true,
         });
       } else {
-        await updateDoc(doc(db, 'usuarios', usuario.uid), {
+        await atualizarUsuario({
           cidade: local?.city || local?.subregion || '',
           bairro: local?.district || '',
           endereco: local?.street || '',
@@ -72,7 +73,11 @@ export default function Localizacao({ navigation, route }) {
         navigation.goBack();
       }
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível obter a localização.');
+      console.log('Erro ao obter localização:', error);
+      Alert.alert(
+        'Erro',
+        'Não foi possível obter a localização. Verifique se o GPS está ativado.'
+      );
     } finally {
       setCarregando(false);
     }

@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
     Alert,
@@ -21,7 +21,7 @@ import { useAuth } from './AuthContext';
 import { CATEGORIAS, CORES } from './cores';
 import { db } from './firebase';
 
-export default function CadastroServico({ navigation }) {
+export default function CadastroServico({ navigation, route }) {
   const { usuario } = useAuth();
 
   const [titulo, setTitulo] = useState('');
@@ -31,7 +31,28 @@ export default function CadastroServico({ navigation }) {
   const [cidade, setCidade] = useState('');
   const [bairro, setBairro] = useState('');
   const [endereco, setEndereco] = useState('');
+  const [latitude, setLatitude] = useState(null);
+  const [longitude, setLongitude] = useState(null);
   const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (!route.params) return;
+
+    const atualizarCampos = () => {
+      if (route.params.latitude != null) {
+        setLatitude(route.params.latitude);
+      }
+      if (route.params.longitude != null) {
+        setLongitude(route.params.longitude);
+      }
+      if (route.params.cidade) setCidade(route.params.cidade);
+      if (route.params.bairro) setBairro(route.params.bairro);
+      if (route.params.endereco) setEndereco(route.params.endereco);
+    };
+
+    const timer = setTimeout(atualizarCampos, 0);
+    return () => clearTimeout(timer);
+  }, [route.params]);
 
   async function salvar() {
     if (
@@ -60,8 +81,8 @@ export default function CadastroServico({ navigation }) {
         cidade,
         bairro,
         endereco,
-        latitude: null,
-        longitude: null,
+        latitude,
+        longitude,
         imagens: [],
         ativo: true,
         mediaAvaliacoes: 0,

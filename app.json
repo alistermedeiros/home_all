@@ -27,7 +27,13 @@
           "resizeMode": "contain"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permitir que o app use sua localização para encontrar e cadastrar serviços próximos."
+        }
+      ]
     ],
     "extra": {
       "eas": {

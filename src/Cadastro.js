@@ -8,6 +8,7 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
+    useColorScheme,
 } from 'react-native';
 
 import { useAuth } from './AuthContext';
@@ -15,6 +16,7 @@ import { CORES } from './cores';
 
 export default function Cadastro({ navigation }) {
   const { cadastrar } = useAuth();
+  const isDark = useColorScheme() === 'dark';
 
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
@@ -105,7 +107,7 @@ export default function Cadastro({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="Nome completo"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         value={nome}
         onChangeText={setNome}
         autoCapitalize="words"
@@ -116,7 +118,7 @@ export default function Cadastro({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="E-mail"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -129,7 +131,7 @@ export default function Cadastro({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="Telefone"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         keyboardType="phone-pad"
         value={telefone}
         onChangeText={setTelefone}
@@ -140,7 +142,7 @@ export default function Cadastro({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="Senha"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         secureTextEntry
         value={senha}
         onChangeText={setSenha}
@@ -151,7 +153,7 @@ export default function Cadastro({ navigation }) {
       <TextInput
         style={styles.input}
         placeholder="Confirmar senha"
-        placeholderTextColor="#777777"
+        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
         secureTextEntry
         value={confirmar}
         onChangeText={setConfirmar}
