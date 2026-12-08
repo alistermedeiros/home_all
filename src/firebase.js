@@ -10,6 +10,7 @@ import {
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getFirestore } from 'firebase/firestore';
+import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -28,11 +29,17 @@ const app = getApps().length
 export const auth = (() => {
   try {
     return initializeAuth(app, {
-      persistence: getReactNativePersistence(ReactNativeAsyncStorage),
+      persistence: getReactNativePersistence(
+        ReactNativeAsyncStorage
+      ),
     });
   } catch (error) {
     return getAuth(app);
   }
 })();
+
 export const db = getFirestore(app);
+
 export const storage = getStorage(app);
+
+export const functions = getFunctions(app);

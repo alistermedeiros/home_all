@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
     Image,
@@ -22,6 +22,7 @@ import { useAuth } from './AuthContext';
 import Estrelas from './componentes/Estrelas';
 import { CATEGORIAS, CORES } from './cores';
 import { db } from './firebase';
+import { useKeyboardFocus } from './keyboard';
 
 // Imagens ilustrativas para cada categoria
 const IMAGENS_CATEGORIAS = {
@@ -72,6 +73,11 @@ const ICONES_CATEGORIAS = {
 
 export default function Home({ navigation }) {
   const { usuario } = useAuth();
+
+  // Sistema de teclado
+  const { scrollRef, focarInput } = useKeyboardFocus();
+  const buscaRef = useRef(null);
+
   const [imagensComErro, setImagensComErro] = useState({});
   const [servicos, setServicos] = useState([]);
   const [busca, setBusca] = useState('');
@@ -103,7 +109,7 @@ export default function Home({ navigation }) {
     return unsubscribe;
   }, []);
 
-  // Carrega as avaliações e calcula a média de cada serviço
+  // Carrega as avaliações e calcula a média
   useEffect(() => {
     const unsubscribe = onSnapshot(
       collection(db, 'avaliacoes'),
@@ -195,8 +201,14 @@ export default function Home({ navigation }) {
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.container}
+      contentContainerStyle={styles.conteudo}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
+      bounces={false}
+      overScrollMode="never"
     >
       <View style={styles.header}>
         <View>
@@ -240,12 +252,18 @@ export default function Home({ navigation }) {
         <Text style={{ color: CORES.primaria }}>›</Text>
       </TouchableOpacity>
 
+      {/* Busca com sistema de teclado */}
       <TextInput
+        ref={buscaRef}
         style={styles.busca}
         placeholder="🔎  Qual serviço você procura?"
         placeholderTextColor={CORES.textoSecundario}
         value={busca}
         onChangeText={setBusca}
+        onFocus={() => focarInput(buscaRef)}
+        returnKeyType="search"
+        selectionColor={CORES.primaria}
+        underlineColorAndroid="transparent"
       />
 
       <View style={styles.tituloLinha}>
@@ -261,6 +279,7 @@ export default function Home({ navigation }) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {CATEGORIAS.map((item, index) => (
           <TouchableOpacity
@@ -335,12 +354,10 @@ export default function Home({ navigation }) {
         const media = avaliacao?.media || 0;
         const total = avaliacao?.total || 0;
 
-        // Prioriza a imagem ilustrativa da categoria
         const imagemCategoria = obterImagemCategoria(
           item.categoria
         );
 
-        // Usa a foto cadastrada pelo prestador como alternativa
         const imagemServico =
           imagemCategoria || item.imagens?.[0];
 
@@ -355,27 +372,28 @@ export default function Home({ navigation }) {
             }
           >
             {imagemServico && !imagensComErro[item.id] ? (
-  <Image
-    source={{ uri: imagemServico }}
-    style={styles.foto}
-    resizeMode="cover"
-    onError={() => {
-      setImagensComErro(prev => ({
-        ...prev,
-        [item.id]: true,
-      }));
-    }}
-  />
-) : (
-  <View style={styles.fotoVazia}>
-    <Text style={{ fontSize: 40 }}>
-      {obterIconeCategoria(item.categoria)}
-    </Text>
-    <Text style={styles.nomeCategoria}>
-      {item.categoria}
-    </Text>
-  </View>
-)}
+              <Image
+                source={{ uri: imagemServico }}
+                style={styles.foto}
+                resizeMode="cover"
+                onError={() => {
+                  setImagensComErro(prev => ({
+                    ...prev,
+                    [item.id]: true,
+                  }));
+                }}
+              />
+            ) : (
+              <View style={styles.fotoVazia}>
+                <Text style={{ fontSize: 40 }}>
+                  {obterIconeCategoria(item.categoria)}
+                </Text>
+
+                <Text style={styles.nomeCategoria}>
+                  {item.categoria}
+                </Text>
+              </View>
+            )}
 
             <View style={styles.cardConteudo}>
               <Text style={styles.cardTitulo}>
@@ -424,6 +442,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: CORES.fundo,
     paddingHorizontal: 18,
+  },
+
+  conteudo: {
+    paddingBottom: 30,
   },
 
   header: {

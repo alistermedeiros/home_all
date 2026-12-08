@@ -1,23 +1,27 @@
 
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+
 import {
     Alert,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
     StyleSheet,
     Text,
     TextInput,
     TouchableOpacity,
     useColorScheme,
-    View,
 } from 'react-native';
 
 import { useAuth } from './AuthContext';
 import { CORES } from './cores';
-import { auth } from './firebase';
 
 export default function Login({ navigation }) {
   const { login } = useAuth();
   const isDark = useColorScheme() === 'dark';
+
+  const emailRef = useRef(null);
+  const senhaRef = useRef(null);
 
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -38,6 +42,7 @@ export default function Login({ navigation }) {
       await login(email.trim(), senha);
 
       console.log('Login realizado com sucesso!');
+
     } catch (error) {
       console.log('Erro no login:', error.code, error.message);
 
@@ -58,97 +63,119 @@ export default function Login({ navigation }) {
         'Falha no login',
         mensagens[error.code] || error.message
       );
+
     } finally {
       setLoading(false);
     }
   }
 
-  async function recuperarSenha() {
-    if (!email.trim()) {
-      return Alert.alert('Informe seu e-mail primeiro.');
-    }
-
-    try {
-      await sendPasswordResetEmail(auth, email.trim());
-
-      Alert.alert(
-        'Pronto',
-        'Verifique seu e-mail para redefinir a senha.'
-      );
-    } catch (error) {
-      Alert.alert('Erro', error.message);
-    }
-  }
-
   return (
-    <View style={styles.container}>
-      <Text style={styles.logo}>AIKO</Text>
-      <Text style={styles.sub}>HOME SERVICE</Text>
-
-      <Text style={styles.titulo}>
-        Bem-vindo de volta!
-      </Text>
-
-      <Text style={styles.descricao}>
-        Entre para encontrar ou oferecer serviços.
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Seu e-mail"
-        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={email}
-        onChangeText={setEmail}
-        selectionColor={CORES.primaria}
-        underlineColorAndroid="transparent"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Sua senha"
-        placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
-        secureTextEntry
-        value={senha}
-        onChangeText={setSenha}
-        selectionColor={CORES.primaria}
-        underlineColorAndroid="transparent"
-      />
-
-      <TouchableOpacity onPress={recuperarSenha}>
-        <Text style={styles.recuperar}>
-          Esqueci minha senha
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.botao}
-        onPress={entrar}
-        disabled={loading}
+    <KeyboardAvoidingView
+      style={styles.keyboard}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
       >
-        <Text style={styles.botaoTexto}>
-          {loading ? 'Entrando...' : 'Entrar'}
-        </Text>
-      </TouchableOpacity>
+        <Text style={styles.logo}>AIKO</Text>
 
-      <TouchableOpacity
-        onPress={() => navigation.navigate('Cadastro')}
-      >
-        <Text style={styles.link}>
-          Ainda não tem conta? Cadastre-se
+        <Text style={styles.sub}>
+          HOME SERVICE
         </Text>
-      </TouchableOpacity>
-    </View>
+
+        <Text style={styles.titulo}>
+          Bem-vindo de volta!
+        </Text>
+
+        <Text style={styles.descricao}>
+          Entre para encontrar ou oferecer serviços.
+        </Text>
+
+        <TextInput
+          ref={emailRef}
+          style={styles.input}
+          placeholder="Seu e-mail"
+          placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={email}
+          onChangeText={setEmail}
+          returnKeyType="next"
+          onSubmitEditing={() => senhaRef.current?.focus()}
+          selectionColor={CORES.primaria}
+          underlineColorAndroid="transparent"
+        />
+
+        <TextInput
+          ref={senhaRef}
+          style={styles.input}
+          placeholder="Sua senha"
+          placeholderTextColor={isDark ? '#A0A0A0' : '#666666'}
+          secureTextEntry
+          value={senha}
+          onChangeText={setSenha}
+          returnKeyType="done"
+          onSubmitEditing={entrar}
+          selectionColor={CORES.primaria}
+          underlineColorAndroid="transparent"
+        />
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate('RecuperarSenha')}
+        >
+          <Text style={styles.recuperar}>
+            Esqueci minha senha
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.botao,
+            loading && { opacity: 0.6 },
+          ]}
+          onPress={entrar}
+          disabled={loading}
+        >
+          <Text style={styles.botaoTexto}>
+            {loading ? 'Entrando...' : 'Entrar'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Cadastro')}
+        >
+          <Text style={styles.link}>
+            Ainda não tem conta? Cadastre-se
+          </Text>
+        </TouchableOpacity>
+
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  keyboard: {
     flex: 1,
+    backgroundColor: CORES.fundo,
+  },
+
+  scroll: {
+    flex: 1,
+  },
+
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 25,
+    paddingBottom: 40,
     backgroundColor: CORES.fundo,
   },
 

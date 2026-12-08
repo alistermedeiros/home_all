@@ -1,6 +1,6 @@
 
 import { Text, View } from 'react-native';
-import { CORES } from '../cores';
+import { CORES } from './cores';
 
 export default function Estrelas({
   valor = 0,

@@ -9,6 +9,7 @@
     "scheme": "homeservice",
     "userInterfaceStyle": "automatic",
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.anonymous.homeservice",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",

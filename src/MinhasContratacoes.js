@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -51,11 +51,7 @@ export default function MinhasContratacoes() {
     const [comentario, setComentario] = useState('');
     const [enviando, setEnviando] = useState(false);
 
-    useEffect(() => {
-        carregarContratacoes();
-    }, [usuario]);
-
-    async function carregarContratacoes() {
+    const carregarContratacoes = useCallback(async () => {
         if (!usuario?.uid) {
             setCarregando(false);
             return;
@@ -134,7 +130,15 @@ export default function MinhasContratacoes() {
         } finally {
             setCarregando(false);
         }
-    }
+    }, [usuario]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            carregarContratacoes();
+        }, 0);
+
+        return () => clearTimeout(timer);
+    }, [carregarContratacoes]);
 
     async function enviarAvaliacao() {
         if (!contratacaoSelecionada) return;
@@ -304,7 +308,7 @@ export default function MinhasContratacoes() {
                         {renderEstrelas(item.avaliacao.nota, true)}
 
                         <Text style={styles.comentarioExistente}>
-                            "{item.avaliacao.comentario}"
+                            &quot;{item.avaliacao.comentario}&quot;
                         </Text>
 
                         <Text style={styles.avaliado}>

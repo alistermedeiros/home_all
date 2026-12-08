@@ -42,7 +42,6 @@ export function AuthProvider({ children }) {
         ...snapshot.data(),
       };
     }
-
     // Recupera usuários que já existem no Authentication,
     // mas ainda não possuem documento no Firestore.
     const dados = {

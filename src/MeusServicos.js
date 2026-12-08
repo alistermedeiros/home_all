@@ -45,11 +45,10 @@ export default function MeusServicos({ navigation }) {
   const [aba, setAba] = useState('solicitacoes');
   const [servicos, setServicos] = useState([]);
   const [contratacoes, setContratacoes] = useState([]);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(Boolean(usuario?.uid));
 
   useEffect(() => {
     if (!usuario?.uid) {
-      setCarregando(false);
       return;
     }
 
@@ -75,7 +74,6 @@ export default function MeusServicos({ navigation }) {
 
   useEffect(() => {
     if (!usuario?.uid) {
-      setCarregando(false);
       return;
     }
 
