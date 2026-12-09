@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -24,40 +23,20 @@ import { CATEGORIAS, CORES } from './cores';
 import { db } from './firebase';
 import { useKeyboardFocus } from './keyboard';
 
-// Imagens ilustrativas para cada categoria
+// Imagens ilustrativas usadas somente quando o serviço ainda não tem foto própria.
 const IMAGENS_CATEGORIAS = {
-  'Pedreiro':
-    'https://loremflickr.com/400/500/bricklayer,construction?lock=101',
-
-  'Pintor':
-    'https://loremflickr.com/400/500/house,painter,painting?lock=102',
-
-  'Eletricista':
-    'https://loremflickr.com/400/500/electrician,electrical?lock=103',
-
-  'Encanador':
-    'https://loremflickr.com/400/500/plumber,plumbing?lock=104',
-
-  'Jardineiro':
-    'https://loremflickr.com/400/500/gardener,garden?lock=105',
-
-  'Diarista':
-    'https://loremflickr.com/400/500/house,cleaning?lock=106',
-
-  'Marceneiro':
-    'https://loremflickr.com/400/500/carpenter,woodworking?lock=107',
-
-  'Montador de móveis':
-    'https://loremflickr.com/400/500/furniture,assembly?lock=108',
-
-  'Ar-condicionado':
-    'https://loremflickr.com/400/500/air,conditioning,technician?lock=109',
-
-  'Outros':
-    'https://loremflickr.com/400/500/handyman,home,repair?lock=110',
+  'Pedreiro': 'https://loremflickr.com/400/500/bricklayer,construction?lock=101',
+  'Pintor': 'https://loremflickr.com/400/500/house,painter,painting?lock=102',
+  'Eletricista': 'https://loremflickr.com/400/500/electrician,electrical?lock=103',
+  'Encanador': 'https://loremflickr.com/400/500/plumber,plumbing?lock=104',
+  'Jardineiro': 'https://loremflickr.com/400/500/gardener,garden?lock=105',
+  'Diarista': 'https://loremflickr.com/400/500/house,cleaning?lock=106',
+  'Marceneiro': 'https://loremflickr.com/400/500/carpenter,woodworking?lock=107',
+  'Montador de móveis': 'https://loremflickr.com/400/500/furniture,assembly?lock=108',
+  'Ar-condicionado': 'https://loremflickr.com/400/500/air,conditioning,technician?lock=109',
+  'Outros': 'https://loremflickr.com/400/500/handyman,home,repair?lock=110',
 };
 
-// Ícones para usar caso não exista imagem
 const ICONES_CATEGORIAS = {
   'Pedreiro': '🧱',
   'Pintor': '🎨',
@@ -74,17 +53,17 @@ const ICONES_CATEGORIAS = {
 export default function Home({ navigation }) {
   const { usuario } = useAuth();
 
-  // Sistema de teclado
   const { scrollRef, focarInput } = useKeyboardFocus();
   const buscaRef = useRef(null);
 
+  // Guarda a URL que falhou, em vez de marcar o serviço inteiro como sem imagem.
+  // Assim, se a foto for trocada no Firestore, a nova URL será carregada normalmente.
   const [imagensComErro, setImagensComErro] = useState({});
   const [servicos, setServicos] = useState([]);
   const [busca, setBusca] = useState('');
   const [categoria, setCategoria] = useState('');
   const [resumoAvaliacoes, setResumoAvaliacoes] = useState({});
 
-  // Carrega os serviços ativos
   useEffect(() => {
     const q = query(
       collection(db, 'servicos'),
@@ -109,7 +88,6 @@ export default function Home({ navigation }) {
     return unsubscribe;
   }, []);
 
-  // Carrega as avaliações e calcula a média
   useEffect(() => {
     const unsubscribe = onSnapshot(
       collection(db, 'avaliacoes'),
@@ -162,7 +140,6 @@ export default function Home({ navigation }) {
     return unsubscribe;
   }, []);
 
-  // Filtra os serviços
   const filtrados = servicos.filter(item => {
     const texto = busca.toLowerCase();
 
@@ -177,7 +154,6 @@ export default function Home({ navigation }) {
     return correspondeBusca && correspondeCategoria;
   });
 
-  // Obtém a imagem correspondente à categoria
   const obterImagemCategoria = categoriaServico => {
     const categoriaEncontrada = CATEGORIAS.find(
       item =>
@@ -188,7 +164,6 @@ export default function Home({ navigation }) {
     return IMAGENS_CATEGORIAS[categoriaEncontrada];
   };
 
-  // Obtém o ícone correspondente à categoria
   const obterIconeCategoria = categoriaServico => {
     const categoriaEncontrada = CATEGORIAS.find(
       item =>
@@ -197,6 +172,21 @@ export default function Home({ navigation }) {
     );
 
     return ICONES_CATEGORIAS[categoriaEncontrada] || '🛠️';
+  };
+
+  // Aceita o formato atual (array de URLs) e também registros antigos com uma URL string.
+  const obterImagemServico = item => {
+    if (Array.isArray(item.imagens)) {
+      return item.imagens.find(url =>
+        typeof url === 'string' && /^https?:\/\//i.test(url)
+      ) || null;
+    }
+
+    if (typeof item.imagens === 'string' && /^https?:\/\//i.test(item.imagens)) {
+      return item.imagens;
+    }
+
+    return null;
   };
 
   return (
@@ -252,7 +242,6 @@ export default function Home({ navigation }) {
         <Text style={{ color: CORES.primaria }}>›</Text>
       </TouchableOpacity>
 
-      {/* Busca com sistema de teclado */}
       <TextInput
         ref={buscaRef}
         style={styles.busca}
@@ -354,12 +343,16 @@ export default function Home({ navigation }) {
         const media = avaliacao?.media || 0;
         const total = avaliacao?.total || 0;
 
-        const imagemCategoria = obterImagemCategoria(
-          item.categoria
-        );
+        const imagemEnviada = obterImagemServico(item);
+        const imagemCategoria = obterImagemCategoria(item.categoria);
 
+        // Prioriza sempre a foto enviada pelo prestador no Cloudinary.
         const imagemServico =
-          imagemCategoria || item.imagens?.[0];
+          imagemEnviada && imagensComErro[item.id] !== imagemEnviada
+            ? imagemEnviada
+            : imagemCategoria && imagensComErro[item.id] !== imagemCategoria
+              ? imagemCategoria
+              : null;
 
         return (
           <TouchableOpacity
@@ -371,15 +364,16 @@ export default function Home({ navigation }) {
               })
             }
           >
-            {imagemServico && !imagensComErro[item.id] ? (
+            {imagemServico ? (
               <Image
+                key={imagemServico}
                 source={{ uri: imagemServico }}
                 style={styles.foto}
                 resizeMode="cover"
                 onError={() => {
                   setImagensComErro(prev => ({
                     ...prev,
-                    [item.id]: true,
+                    [item.id]: imagemServico,
                   }));
                 }}
               />
