@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 
 import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
+import { fetch as expoFetch } from 'expo/fetch';
 
 import {
     addDoc,
@@ -143,21 +145,14 @@ export default function CadastroServico({ navigation, route }) {
   }
 
   async function enviarImagemCloudinary(imagem, indice, total) {
-    const nomeArquivo =
-      imagem.fileName ||
-      `aiko-servico-${Date.now()}-${indice + 1}.jpg`;
-
     const formulario = new FormData();
 
-    formulario.append('file', {
-      uri: imagem.uri,
-      type: imagem.mimeType || 'image/jpeg',
-      name: nomeArquivo,
-    });
-
+    // Expo SDK 58 exige um Blob/File no FormData, não o objeto { uri, type, name }.
+    const arquivo = new File(imagem.uri);
+    formulario.append('file', arquivo);
     formulario.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
-    const resposta = await fetch(
+    const resposta = await expoFetch(
       `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
       {
         method: 'POST',
