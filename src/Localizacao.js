@@ -49,16 +49,12 @@ export default function Localizacao({ navigation, route }) {
       const local = endereco[0];
 
       if (route.params?.selecionarServico) {
-        navigation.navigate({
-          name: 'CadastroServico',
-          params: {
-            latitude: posicao.coords.latitude,
-            longitude: posicao.coords.longitude,
-            cidade: local?.city || local?.subregion || '',
-            bairro: local?.district || '',
-            endereco: local?.street || '',
-          },
-          merge: true,
+        navigation.navigate('CadastroServico', {
+          latitude: posicao.coords.latitude,
+          longitude: posicao.coords.longitude,
+          cidade: local?.city || local?.subregion || '',
+          bairro: local?.district || '',
+          endereco: local?.street || '',
         });
       } else {
         await atualizarUsuario({
