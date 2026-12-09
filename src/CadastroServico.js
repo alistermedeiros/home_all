@@ -1,9 +1,10 @@
-
 import { useEffect, useRef, useState } from 'react';
 
 import {
+    ActivityIndicator,
     Alert,
     Dimensions,
+    Image,
     Keyboard,
     ScrollView,
     StyleSheet,
@@ -12,6 +13,8 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+
+import * as ImagePicker from 'expo-image-picker';
 
 import {
     addDoc,
@@ -22,6 +25,10 @@ import {
 import { useAuth } from './AuthContext';
 import { CATEGORIAS, CORES } from './cores';
 import { db } from './firebase';
+
+const CLOUDINARY_CLOUD_NAME = 'ejriv40j';
+const CLOUDINARY_UPLOAD_PRESET = 'aiko_servicos';
+const LIMITE_IMAGENS = 5;
 
 export default function CadastroServico({ navigation, route }) {
   const { usuario } = useAuth();
@@ -38,7 +45,9 @@ export default function CadastroServico({ navigation, route }) {
   const [endereco, setEndereco] = useState('');
   const [latitude, setLatitude] = useState(null);
   const [longitude, setLongitude] = useState(null);
+  const [imagens, setImagens] = useState([]);
   const [salvando, setSalvando] = useState(false);
+  const [progressoUpload, setProgressoUpload] = useState('');
 
   useEffect(() => {
     if (!route.params) return;
@@ -73,10 +82,7 @@ export default function CadastroServico({ navigation, route }) {
         if (!teclado) return;
 
         const alturaTela = Dimensions.get('window').height;
-
-        const limiteInferior =
-          alturaTela - teclado.height - 35;
-
+        const limiteInferior = alturaTela - teclado.height - 35;
         const excesso = y + height - limiteInferior;
 
         if (excesso > 0) {
@@ -87,6 +93,87 @@ export default function CadastroServico({ navigation, route }) {
         }
       });
     }, 250);
+  }
+
+  async function selecionarImagens() {
+    try {
+      const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permissao.granted) {
+        Alert.alert(
+          'Permissão necessária',
+          'Permita o acesso às fotos para adicionar imagens ao seu serviço.'
+        );
+        return;
+      }
+
+      const resultado = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        allowsEditing: false,
+        quality: 0.85,
+      });
+
+      if (resultado.canceled || !resultado.assets?.length) return;
+
+      const vagas = LIMITE_IMAGENS - imagens.length;
+
+      if (vagas <= 0) {
+        Alert.alert('Limite atingido', `Você pode adicionar até ${LIMITE_IMAGENS} fotos por serviço.`);
+        return;
+      }
+
+      const selecionadas = resultado.assets.slice(0, vagas);
+      setImagens(anteriores => [...anteriores, ...selecionadas]);
+
+      if (resultado.assets.length > vagas) {
+        Alert.alert(
+          'Limite de fotos',
+          `Foram adicionadas apenas ${vagas} foto(s). O limite é de ${LIMITE_IMAGENS} por serviço.`
+        );
+      }
+    } catch (erro) {
+      console.log('Erro ao selecionar imagens:', erro);
+      Alert.alert('Erro', 'Não foi possível abrir a galeria do celular.');
+    }
+  }
+
+  function removerImagem(indice) {
+    setImagens(anteriores => anteriores.filter((_, i) => i !== indice));
+  }
+
+  async function enviarImagemCloudinary(imagem, indice, total) {
+    const nomeArquivo =
+      imagem.fileName ||
+      `aiko-servico-${Date.now()}-${indice + 1}.jpg`;
+
+    const formulario = new FormData();
+
+    formulario.append('file', {
+      uri: imagem.uri,
+      type: imagem.mimeType || 'image/jpeg',
+      name: nomeArquivo,
+    });
+
+    formulario.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+    const resposta = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+      {
+        method: 'POST',
+        body: formulario,
+      }
+    );
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok || !resultado.secure_url) {
+      throw new Error(
+        resultado?.error?.message || `Falha ao enviar a foto ${indice + 1} de ${total}.`
+      );
+    }
+
+    return resultado.secure_url;
   }
 
   async function salvar() {
@@ -105,22 +192,37 @@ export default function CadastroServico({ navigation, route }) {
       return;
     }
 
+    if (!usuario?.uid) {
+      Alert.alert('Sessão expirada', 'Entre novamente na sua conta para publicar o serviço.');
+      return;
+    }
+
     try {
       setSalvando(true);
 
+      const urlsImagens = [];
+
+      for (let i = 0; i < imagens.length; i += 1) {
+        setProgressoUpload(`Enviando foto ${i + 1} de ${imagens.length}...`);
+        const url = await enviarImagemCloudinary(imagens[i], i, imagens.length);
+        urlsImagens.push(url);
+      }
+
+      setProgressoUpload('Salvando serviço...');
+
       await addDoc(collection(db, 'servicos'), {
         prestadorId: usuario.uid,
-        nomePrestador: usuario.nome,
-        titulo,
+        nomePrestador: usuario.nome || '',
+        titulo: titulo.trim(),
         categoria,
-        descricao,
+        descricao: descricao.trim(),
         preco: preco ? Number(preco.replace(',', '.')) : null,
-        cidade,
-        bairro,
-        endereco,
+        cidade: cidade.trim(),
+        bairro: bairro.trim(),
+        endereco: endereco.trim(),
         latitude,
         longitude,
-        imagens: [],
+        imagens: urlsImagens,
         ativo: true,
         mediaAvaliacoes: 0,
         totalAvaliacoes: 0,
@@ -129,16 +231,21 @@ export default function CadastroServico({ navigation, route }) {
 
       Alert.alert(
         'Sucesso!',
-        'Seu serviço foi publicado.',
+        'Seu serviço foi publicado com as fotos.',
         [{
           text: 'OK',
           onPress: () => navigation.goBack(),
         }]
       );
     } catch (error) {
-      Alert.alert('Erro', error.message);
+      console.log('Erro ao publicar serviço:', error);
+      Alert.alert(
+        'Erro ao publicar',
+        error.message || 'Não foi possível publicar o serviço. Verifique sua conexão e tente novamente.'
+      );
     } finally {
       setSalvando(false);
+      setProgressoUpload('');
     }
   }
 
@@ -241,16 +348,37 @@ export default function CadastroServico({ navigation, route }) {
         onFocus={() => focarInput(1)}
       />
 
-      <Text style={styles.label}>Preço (R$)</Text>
-      <TextInput
-        ref={ref => inputsRef.current[2] = ref}
-        style={styles.input}
-        placeholder="Ex: 150,00"
-        keyboardType="decimal-pad"
-        value={preco}
-        onChangeText={setPreco}
-        onFocus={() => focarInput(2)}
-      />
+      <Text style={styles.label}>Fotos do serviço (até {LIMITE_IMAGENS})</Text>
+      <Text style={styles.ajudaFotos}>
+        Adicione fotos reais do seu trabalho para atrair clientes.
+      </Text>
+
+      <View style={styles.galeria}>
+        {imagens.map((imagem, indice) => (
+          <View key={imagem.assetId || imagem.uri} style={styles.fotoContainer}>
+            <Image source={{ uri: imagem.uri }} style={styles.fotoSelecionada} />
+            <TouchableOpacity
+              style={styles.removerFoto}
+              onPress={() => removerImagem(indice)}
+              accessibilityRole="button"
+              accessibilityLabel="Remover foto"
+            >
+              <Text style={styles.removerFotoTexto}>×</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+
+        {imagens.length < LIMITE_IMAGENS && (
+          <TouchableOpacity
+            style={styles.adicionarFoto}
+            onPress={selecionarImagens}
+            disabled={salvando}
+          >
+            <Text style={styles.adicionarFotoIcone}>＋</Text>
+            <Text style={styles.adicionarFotoTexto}>Adicionar fotos</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <Text style={styles.secao}>Localização do serviço</Text>
 
@@ -282,6 +410,7 @@ export default function CadastroServico({ navigation, route }) {
             selecionarServico: true,
           });
         }}
+        disabled={salvando}
       >
         <Text style={styles.botaoGPSTexto}>
           📍 Selecionar localização pelo GPS
@@ -289,13 +418,20 @@ export default function CadastroServico({ navigation, route }) {
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={styles.botao}
+        style={[styles.botao, salvando && styles.botaoDesabilitado]}
         disabled={salvando}
         onPress={salvar}
       >
-        <Text style={styles.botaoTexto}>
-          {salvando ? 'Publicando...' : 'Publicar serviço'}
-        </Text>
+        {salvando ? (
+          <View style={styles.carregando}>
+            <ActivityIndicator color="#fff" />
+            <Text style={styles.botaoTexto}>
+              {progressoUpload || 'Publicando...'}
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.botaoTexto}>Publicar serviço</Text>
+        )}
       </TouchableOpacity>
 
       <View style={{ height: 40 }} />
@@ -360,6 +496,77 @@ const styles = StyleSheet.create({
     backgroundColor: CORES.primaria,
   },
 
+  ajudaFotos: {
+    color: CORES.textoSecundario,
+    fontSize: 12,
+    marginBottom: 10,
+  },
+
+  galeria: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 4,
+  },
+
+  fotoContainer: {
+    position: 'relative',
+  },
+
+  fotoSelecionada: {
+    width: 94,
+    height: 94,
+    borderRadius: 10,
+    backgroundColor: '#E6F2F3',
+  },
+
+  removerFoto: {
+    position: 'absolute',
+    top: -7,
+    right: -7,
+    width: 25,
+    height: 25,
+    borderRadius: 13,
+    backgroundColor: '#D9534F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+
+  removerFotoTexto: {
+    color: '#fff',
+    fontSize: 19,
+    lineHeight: 21,
+    fontWeight: 'bold',
+  },
+
+  adicionarFoto: {
+    width: 112,
+    height: 94,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: CORES.primaria,
+    backgroundColor: '#EAF6F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+
+  adicionarFotoIcone: {
+    color: CORES.primaria,
+    fontSize: 25,
+    fontWeight: 'bold',
+  },
+
+  adicionarFotoTexto: {
+    color: CORES.escura,
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+
   secao: {
     fontSize: 18,
     fontWeight: 'bold',
@@ -385,6 +592,19 @@ const styles = StyleSheet.create({
     padding: 17,
     borderRadius: 12,
     marginTop: 25,
+    minHeight: 56,
+    justifyContent: 'center',
+  },
+
+  botaoDesabilitado: {
+    opacity: 0.75,
+  },
+
+  carregando: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
 
   botaoTexto: {
